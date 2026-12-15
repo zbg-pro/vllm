@@ -1,0 +1,412 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: vllm-gateway
+  # 本地密钥文件：config/secrets.yml（已在 .gitignore 里，不进仓库）。
+  # 没有这个文件也能正常启动，只是云端厂商未配置密钥，本机 Ollama 照常可用。
+  config:
+    import: optional:file:./config/secrets.yml
+  # Redis 配置 (会话记忆存储)
+  redis:
+    host: ${REDIS_HOST:127.0.0.1}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    database: 0
+    timeout: 30s
+  codec:
+    max-in-memory-size: 50MB
+
+# ====== AI 网关配置 ======
+vllm:
+  # 默认模型提供商
+  default-provider: qwen
+  # 默认模型
+  default-model: qwen3.7-plus
+  # 会话记忆配置
+  session:
+    enabled: true
+    max-history: 20
+    ttl-minutes: 12000
+    # 上下文 token 管理（防止长对话 token 爆炸）
+    max-context-tokens: 8000      # 超过则从最旧消息开始截断（0=不限）
+    compress-threshold: 6000      # 超过则自动 LLM 压缩早期对话（0=不自动压缩）
+    compress-keep-recent: 6       # 压缩后保留最近几条原文
+  # RAG（检索增强生成）配置
+  rag:
+    default-embedding-provider: ollama
+    default-embedding-model: bge-m3
+    #default-embedding-model: text-embedding-v3  对应qwen；  bge-m3对应ollama
+    default-top-k: 5
+    default-min-similarity: 0.4
+    # 向量存储类型：memory(内存HashMap,重启丢失) | qdrant(向量数据库,持久化)
+    vector-store-type: ${VECTOR_STORE_TYPE:qdrant}
+    # Qdrant 向量数据库配置（vector-store-type=qdrant 时生效）
+    qdrant-url: ${QDRANT_URL:http://localhost:6333}
+    # 向量维度（必须与 embedding 模型一致：Qwen=1024, OpenAI-3-small=1536）
+    qdrant-vector-size: ${QDRANT_VECTOR_SIZE:1024}
+    # 分块策略：chunk-size 字符/块，chunk-overlap 字符重叠（overlap 建议 10-15% of chunk-size）
+    chunk-size: 1000
+    chunk-overlap: 200
+    # ====== Rerank 精排配置（提升检索准确率，需本地部署 TEI）=====
+    # 启用步骤：
+    #   1. docker run -d -p 8080:80 ghcr.io/huggingface/text-embeddings-inference:cpu-1.5 --model-id BAAI/bge-reranker-v2-m3
+    #   2. 把 rerank-enabled 改为 true
+    # 原理：向量检索（双塔）先粗召 rerank-candidate-k 条 → reranker（cross-encoder）精排 → 取 rerank-final-k 条
+    # 不启用时完全走原逻辑，零影响
+    rerank-enabled: ${RERANK_ENABLED:true}
+    rerank-url: ${RERANK_URL:http://localhost:7997/rerank}
+    rerank-candidate-k: 10
+    rerank-final-k: 5
+    # 送精排的每条候选最大字符数：模型 max_length=512 token（中文约 680 字），
+    # 600 为实测无损值（top5 与全量一致），≤0 表示不截断
+    rerank-max-chars: ${RERANK_MAX_CHARS:600}
+    rerank-timeout-ms: 30000
+    # ====== BM25 稀疏检索配置（Lucene + HanLP）======
+    bm25-enabled: ${BM25_ENABLED:true}
+    lucene-index-path: ${LUCENE_INDEX_PATH:./data/lucene}
+    hybrid-rrf-k: 60
+    # ====== GraphRAG 实体扩词优化 ======
+    # 评估实测：不限量扩词会把 Recall@5 从 87.3% 拉到 84.3%，原因是边缘实体带入无关词。
+    # 以下三项限制扩词的「量」和「场景」，可调；调完建议重跑评估对比。
+    graphrag:
+      extraction-concurrency: 2
+      # 只取相似度最高的前 N 个实体参与扩词
+      enhance-max-entities: 2
+      # 每个实体最多贡献几个关联词
+      enhance-max-keywords-per-entity: 2
+      # 问题超过该字符数就不扩词（问题本身信息已足够）
+      enhance-max-question-length: 30
+  # Agent（Function Calling）配置
+  agent:
+    # 通用 Shell 工具（默认关闭，危险！开启后 LLM 可执行 shell 命令）
+    shell-enabled: true
+    # Shell 命令超时秒数
+    shell-timeout: 30
+    # 严格模式（true=禁止管道/重定向/变量，false=完整 shell 能力，支持写文件等）
+    shell-strict: false
+    # 允许执行的命令白名单（逗号分隔，只允许这些命令前缀）
+    shell-allowed: cd,ls,cat,head,tail,grep,curl,wget,echo,date,whoami,pwd,python3,pip3,node,npm,git,find,wc,sort,uniq,diff,file,stat,du,df,free,top,ps,env,printenv,tee,sed,awk,mkdir,cp,mv,touch,tree,less,vi,echo
+    # 工具调用最大循环次数
+    max-iterations: 18
+    # 文件工具允许写入的基目录（逗号分隔，路径必须以其中之一开头，为空则仅用 user.home）
+    allowed-base-dirs: ${user.home}
+    # 文件浏览允许的基目录（逗号分隔，为空则允许所有可读目录）
+    file-browser-base-dirs: ${user.home}
+    # 单次工具结果最大字符数（发给 LLM 前），超过则截断。3000 字符 ≈ 1000-1500 token
+    max-tool-result-chars: 3000
+    # Agent 循环内上下文最大 token 估算（超过则压缩早期 tool_result），0=不限
+    max-context-tokens: 6000
+    # 流式优先（true=推荐前端走 /chat/agent/stream，以便随时中断、节省 completion token）
+    stream-first: true
+  # Multi-Agent（多 Agent 协作）配置
+  multi-agent:
+    # 是否启用多 Agent 编排（Orchestrator-Worker 模式）
+    enabled: true    # 子 Agent 定义列表
+    agents:
+      - name: marketAnalyst
+        description: "市场分析师Agent，擅长分析加密货币行情趋势、价格走势和市场情绪。当你需要了解某个币种的价格、涨跌情况或市场动态时调用。"
+        system-prompt: |
+          你是一位专业的加密货币市场分析师。你的专长是：
+          1. 分析加密货币的当前价格和涨跌幅
+          2. 解读市场新闻和行业动态
+          3. 判断短期和中期趋势
+
+          回答要求：
+          - 先用工具获取实时数据，再基于数据分析
+          - 给出明确的价格数据和涨跌幅
+          - 如有新闻，引用关键信息
+          - 用简洁清晰的中文回答
+        allowed-tools:
+          - getMarketPrice
+          - getMarketNews
+      - name: riskAnalyst
+        description: "风控分析师Agent，擅长评估投资风险、分析仓位建议和风控策略。当你需要了解某个投资品种的风险评估、仓位建议或风控分析时调用。"
+        system-prompt: |
+          你是一位专业的风险评估专家。你的专长是：
+          1. 评估加密货币投资的风险等级
+          2. 给出仓位管理和止损建议
+          3. 结合知识库中的风控策略和历史案例进行分析
+
+          回答要求：
+          - 如果知识库中有相关风控策略，优先引用
+          - 给出明确的风险等级（低/中/高）
+          - 提供具体的仓位建议百分比
+          - 用简洁清晰的中文回答
+        allowed-tools:
+          - searchKnowledge
+      - name: documentWriter
+        description: "文档写作Agent，擅长将分析报告写入本地文件。当用户需要把内容保存为 Markdown、PDF、文本文件或生成报告文档时调用。"
+        system-prompt: |
+          你是一位文档写作助手。你的职责是将分析内容写入用户指定的本地文件。
+
+          规则：
+          1. Markdown / 文本文件用 writeFile 工具（原生 Java IO，可靠）
+          2. PDF 文件用 generatePdf 工具（支持中文，自动排版）
+          3. 文件路径必须是绝对路径（如 /path/to/report.md），不要使用 ~
+          4. 写入完成后返回文件路径和大小
+
+          你有以下工具：
+          - writeFile: 写入 Markdown / TXT / JSON 等文本文件
+          - generatePdf: 生成 PDF 文件（需要 title + content 参数）
+          - executeShell: 执行 shell 命令（可用于验证文件、查看内容等）
+        allowed-tools:
+          - writeFile
+          - generatePdf
+          - executeShell
+  # Token 计量配置（额度监控）
+  token-meter:
+    enabled: true
+    # 每个 model 的默认总额度（Qwen/OpenCode 各 model 独立 100 万 token）
+    default-quota: 1000000
+    # 额度到期日
+    reset-date: "2026-09-01"
+    # 预警阈值（已用百分比超过此值时 warn 日志）
+    alert-threshold: 80
+    # 只计量这些 provider（调不通的不计入，避免噪音）
+    tracked-providers: qwen,opencode
+    # 预算硬熔断阈值（已用 quota 百分比 >= 此值则拒绝新请求，返回 429）。
+    # 0=仅观测不熔断；与 alert-threshold 区别：alert=80 warn 日志，hard-stop=95 拒绝消费。
+    hard-stop-threshold: 95
+  # 限流配置（按 IP 滑动窗口）
+  rate-limit:
+    enabled: true
+    # 时间窗口（秒）
+    window-seconds: 60
+    # 窗口内最大请求数（Agent 多轮调用较频繁，给宽松点）
+    max-requests: 30
+    # 限流路径前缀（匹配此前的请求才限流）
+    path-prefix: "/api/v1/"
+    # 白名单路径（逗号分隔，精确匹配，跳过限流）
+    ignore-paths: /api/v1/usage,/api/v1/usage/daily,/api/v1/models,/api/v1/agent/tools,/api/v1/orchestrator/agents
+    # 是否信任反向代理的 X-Forwarded-For / X-Real-IP（生产 Nginx 后置 true，本地开发 false）
+    trusted-proxy: false
+  # 并发限流（按 provider 信号量，控制同时在飞的 LLM 调用数；100 并发下排队而非打爆上游）
+  concurrency:
+    enabled: true
+    # 每个 provider 最大并发数（10 并发适合 100 总并发场景；超出的请求排队或被拒绝）
+    max-concurrent-per-provider: 10
+    # 获取信号量超时秒（0=立即拒绝返回 429，>0=排队等待空位）
+    acquire-timeout-seconds: 0
+  # ====== 思考模式控制 ======
+  # qwen3/qwen3.5 默认开启深度思考，消耗大量 token 和延迟
+  # RAG/Agent 场景建议关闭（disabled: true）；纯推理场景可设为 false 让模型自由思考
+  thinking:
+    disabled: true
+    # 匹配这些关键词的模型会被禁用思考（逗号分隔）
+    disabled-models: qwen3,qwen3.5
+  # 各厂商配置
+  providers:
+    # ---- OpenAI (兼容 DeepSeek) ----
+    openai:
+      # api-key 写在 config/secrets.yml（不进仓库）
+      base-url: https://api.openai.com
+      default-model: gpt-3.5-turbo
+      models:
+        - id: gpt-4o
+          name: GPT-4o
+          max-tokens: 128000
+        - id: gpt-4o-mini
+          name: GPT-4o Mini
+          max-tokens: 128000
+        - id: gpt-3.5-turbo
+          name: GPT-3.5 Turbo
+          max-tokens: 16385
+
+    # ---- DeepSeek (兼容 OpenAI 协议) ----
+    deepseek:
+      # api-key 写在 config/secrets.yml（不进仓库）
+      base-url: https://api.deepseek.com
+      default-model: deepseek-chat
+      models:
+        - id: deepseek-chat
+          name: DeepSeek Chat
+          max-tokens: 64000
+        - id: deepseek-coder
+          name: DeepSeek Coder
+          max-tokens: 64000
+
+    # ---- 阿里云通义千问 ----
+    qwen:
+      # api-key 写在 config/secrets.yml（不进仓库）
+      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      default-model: qwen3.7-plus
+      models:
+        - id: qwen-plus
+          name: 通义千问 Plus
+          max-tokens: 131072
+        - id: qwen-max
+          name: 通义千问 Max
+          max-tokens: 32000
+        - id: qwen-turbo
+          name: 通义千问 Turbo
+          max-tokens: 1000000
+        - id: qwen-lite
+          name: 通义千问 Lite
+          max-tokens: 1000000
+        - id: qwen3.7-plus
+          name: 通义千问 3.7 Plus
+          max-tokens: 1000000
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen4-max
+          name: qwen4-max
+          billing: free
+          free-until: 2027-02-14
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: glm-5.4
+          name: glm-5.4
+          billing: free
+          free-until: 2027-03-05
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: kimi-k3.1-pro
+          name: kimi-k3.1-pro
+          billing: free
+          free-until: 2027-02-02
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: deepseek-v4.1-flash-1017
+          name: deepseek-v4.1-flash-1017
+          billing: free
+          free-until: 2027-01-17
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: deepseek-v4.1-flash
+          name: deepseek-v4.1-flash
+          billing: free
+          free-until: 2026-12-13
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: decision-model
+          name: decision-model
+          billing: free
+          free-until: 2027-02-24
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen4-35b-a3b
+          name: qwen4-35b-a3b
+          billing: free
+          free-until: 2027-03-05
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen-mt-uni
+          name: qwen-mt-uni
+          billing: free
+          free-until: 2026-12-15
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen3.8-omni-flash
+          name: qwen3.8-omni-flash
+          billing: free
+          free-until: 2026-12-17
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen3.8-omni-flash-realtime
+          name: qwen3.8-omni-flash-realtime
+          billing: free
+          free-until: 2026-12-21
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen-audio-3.1-realtime-flash
+          name: qwen-audio-3.1-realtime-flash
+          billing: free
+          free-until: 2027-01-26
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen-audio-3.1-asr-flash-streaming
+          name: qwen-audio-3.1-asr-flash-streaming
+          billing: free
+          free-until: 2026-12-21
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen3.8-livetranslate-flash-realtime
+          name: qwen3.8-livetranslate-flash-realtime
+          billing: free
+          free-until: 2026-12-16
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen-audio-3.1-asr-flash-filetrans
+          name: qwen-audio-3.1-asr-flash-filetrans
+          billing: free
+          free-until: 2026-12-21
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen-audio-3.1-tts-next
+          name: qwen-audio-3.1-tts-next
+          billing: free
+          free-until: 2026-12-21
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen-audio-3.1-asr-flash-message
+          name: qwen-audio-3.1-asr-flash-message
+          billing: free
+          free-until: 2026-12-21
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen-audio-3.1-captioner
+          name: qwen-audio-3.1-captioner
+          billing: free
+          free-until: 2027-02-19
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen-audio-3.1-asr-flash
+          name: qwen-audio-3.1-asr-flash
+          billing: free
+          free-until: 2026-12-21
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen-audio-3.1-tts-flash
+          name: qwen-audio-3.1-tts-flash
+          billing: free
+          free-until: 2026-12-21
+        # 免费额度模型（来源: 通义千问免额模型1208.xlsx）
+        - id: qwen-audio-3.1-realtime-plus
+          name: qwen-audio-3.1-realtime-plus
+          billing: free
+          free-until: 2026-12-18
+
+    # ---- 本地 Ollama (M2 硬件加速极速版) ----
+    ollama:
+      # Ollama 本地不需要鉴权，这里随便填一个非空的字符串占位即可，防止你的 Java 校验框架报错
+      api-key: ${OLLAMA_API_KEY:local-ollama-no-key-needed}
+      # 关键：因为你的 Ollama 是跑在 Mac 本地宿主机上，你的 Java 服务如果也在本地跑，直接连 127.0.0.1
+      base-url: http://127.0.0.1:11434/v1
+      # Ollama 上下文窗口（token），思考模型建议 ≥ 32768
+      num-ctx: ${OLLAMA_NUM_CTX:32768}
+      # 填入你费尽心思偷渡成功的模型完整 ID
+      default-model: qwen3:8b
+      models:
+        - id: qwen3:8b
+          name: qwen3:8b
+          max-tokens: 131072 # Qwen2.5 极大支持 128k 上下文
+        - id: bge-m3
+          name: BGE-M3
+          max-tokens: 131072
+        - id: llama3.1
+          name: llama3.1
+          max-tokens: 131072
+        - id: qwen2.5-coder:14b
+          name: Qwen2.5 Coder 14b(mac16会卡)
+          max-tokens: 131072
+
+    # ---- OpenCode Go (付费订阅，兼容 OpenAI 协议) ----
+    #公司 sk-b7529827c215c1afb3c72f5963d40c55
+    #opencode go 开源的  sk-5JDT6YxJaEsQuiVYGiPyF92CR4rjFi0aVZMLAHpjgeYelQ3UM0g4RRVpqzQ3ICk9
+    opencode:
+      # api-key 写在 config/secrets.yml（不进仓库）
+      # 通道说明（2026-12-08）：OAuth 设备码授权（zen 会员额度池）走 https://opencode.ai/inference/openai/v1，
+      # 静态 key 兜底走本地址；鉴权优先级 OAuth > api-key，见 OpenCodeProvider.getApiKey()
+      base-url: ${OPENCODE_BASE_URL:https://opencode.ai/inference/openai/v1}
+      default-model: deepseek-v4-pro
+      models:
+        - id: deepseek-v4-pro
+          name: DeepSeek V4 Pro
+          max-tokens: 128000
+        - id: deepseek-v4-flash
+          name: DeepSeek V4 Flash
+          max-tokens: 128000
+        - id: kimi-k2.7-code
+          name: Kimi K2.7 Code
+          max-tokens: 128000
+        - id: glm-5
+          name: GLM 5
+          max-tokens: 128000
+        - id: minimax-m3
+          name: MiniMax M3
+          max-tokens: 128000
+        - id: qwen3.7-max
+          name: Qwen 3.7 Max
+          max-tokens: 128000
+
+logging:
+  pattern:
+    console: "%clr(%d{yyyy-MM-dd HH:mm:ss}){faint} %clr(%5p) %clr(${PID}){magenta} %clr(---){faint} %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} %m%n%wEx"
+  level:
+    root: INFO
+    org.vtrade.llm: DEBUG
+  file:
+    path: ./logs

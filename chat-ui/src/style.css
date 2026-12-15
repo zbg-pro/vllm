@@ -1,0 +1,672 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Markdown 渲染样式 */
+.markdown-body {
+  @apply leading-relaxed text-gray-200 overflow-hidden;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+.markdown-body p {
+  @apply mb-3 last:mb-0;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  @apply mb-3 pl-6;
+}
+
+.markdown-body ul {
+  @apply list-disc;
+}
+
+.markdown-body ol {
+  @apply list-decimal;
+}
+
+.markdown-body li {
+  @apply mb-1;
+}
+
+.markdown-body code {
+  @apply bg-gray-800 px-1.5 py-0.5 rounded text-sm font-mono text-emerald-400;
+}
+
+.markdown-body pre {
+  @apply bg-gray-900 rounded-lg p-4 mb-3 overflow-x-auto border border-gray-800 max-w-full;
+}
+
+.markdown-body pre code {
+  @apply bg-transparent px-0 py-0 text-sm text-gray-300;
+}
+
+.markdown-body blockquote {
+  @apply border-l-4 border-gray-600 pl-4 mb-3 text-gray-400 italic;
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3 {
+  @apply font-bold mb-3 mt-4 text-white;
+}
+
+.markdown-body h1 {
+  @apply text-xl;
+}
+
+.markdown-body h2 {
+  @apply text-lg;
+}
+
+.markdown-body h3 {
+  @apply text-base;
+}
+
+.markdown-body a {
+  @apply text-emerald-400 underline hover:text-emerald-300;
+}
+
+.markdown-body table {
+  @apply w-full mb-3 border-collapse;
+  display: block;
+  overflow-x: auto;
+  min-width: 100%;
+  max-width: 100%;
+}
+
+.markdown-body th,
+.markdown-body td {
+  @apply border border-gray-700 px-3 py-2 text-left;
+}
+
+.markdown-body th {
+  @apply bg-gray-800 font-semibold;
+}
+
+/* 自定义滚动条：翡翠系 */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(#065f46, #047857);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+}
+
+/* 聊天消息项：保持正常渲染（content-visibility 会导致滚动时高度估算跳变，已移除） */
+
+/* 侧边栏移动端折叠：仅在窄屏生效，桌面端不受 showSidebar 影响，避免布局闪跳 */
+@media (max-width: 767px) {
+  .sidebar-collapsed {
+    display: none !important;
+  }
+}
+
+/* ===== 侧边栏统一骨架：底部设置抽屉 ===== */
+.sidebar-settings {
+  position: relative;
+  border-top: 1px solid rgba(55, 65, 81, 0.6);
+  flex-shrink: 0;
+}
+
+.sidebar-settings > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 8px 12px;
+  font-size: 11px;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+
+.sidebar-settings > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sidebar-settings > summary:hover {
+  color: #9ca3af;
+}
+
+.sidebar-settings[open] > summary {
+  color: #34d399;
+}
+
+/* 面板向上弹出，不挤压会话列表 */
+.sidebar-settings-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  background: rgba(10, 15, 13, 0.97);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(52, 211, 153, 0.15);
+  padding: 12px;
+  max-height: 55vh;
+  overflow-y: auto;
+  z-index: 40;
+  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* 打字光标动画 */
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+.typing-cursor::after {
+  content: '▋';
+  @apply text-emerald-400;
+  animation: blink 1s infinite;
+}
+
+/* ===== 全局视觉主题：翡翠科技（只改观感，不影响功能）===== */
+:root {
+  /* 页面主色相，由 App.vue 按路由改写（RGB 三元组，便于拼 rgba()） */
+  --accent: 16, 185, 129;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC",
+    "Source Han Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-feature-settings: "tnum" 1;
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(var(--accent), 0.18), transparent 55%),
+    radial-gradient(90% 80% at 100% 100%, rgba(59, 130, 246, 0.12), transparent 60%),
+    radial-gradient(60% 50% at 50% 0%, rgba(45, 212, 191, 0.10), transparent 70%),
+    #0a0f0d;
+  background-attachment: fixed;
+  color: #e5e7eb;
+}
+
+::selection {
+  background: rgba(16, 185, 129, 0.35);
+  color: #ecfdf5;
+}
+
+/* 主区块：更强的毛玻璃 + 品牌色微光边框 */
+section.bg-gray-900,
+section.bg-gray-800,
+main section {
+  background: rgba(13, 22, 19, 0.55) !important;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border-color: rgba(52, 211, 153, 0.16) !important;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* 卡片 div（bg-gray-900）也玻璃化，弹层同理 */
+main div.bg-gray-900,
+.bg-gray-900.rounded-xl {
+  background: rgba(13, 22, 19, 0.5) !important;
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+}
+
+/* 主按钮：渐变 + 发光 */
+button.bg-emerald-600 {
+  background-image: linear-gradient(135deg, #047857, #10b981) !important;
+  box-shadow: 0 6px 22px rgba(16, 185, 129, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+button.bg-emerald-600:hover:not(:disabled) {
+  background-image: linear-gradient(135deg, #059669, #34d399) !important;
+  box-shadow: 0 8px 28px rgba(16, 185, 129, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* 大数字：柔和光晕 */
+.text-3xl.font-bold {
+  text-shadow: 0 0 22px rgba(255, 255, 255, 0.12);
+}
+
+/* 输入框/下拉框：玻璃感 + 聚焦光晕 */
+input.bg-gray-800,
+select.bg-gray-800,
+textarea.bg-gray-800 {
+  background: rgba(17, 24, 39, 0.55) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+input.bg-gray-800:focus,
+select.bg-gray-800:focus,
+textarea.bg-gray-800:focus {
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15), 0 0 18px rgba(16, 185, 129, 0.15);
+}
+
+/* 顶栏：毛玻璃 + 底部翡翠发光线 */
+.topbar-glass {
+  background: linear-gradient(180deg, rgba(var(--accent), 0.10), rgba(10, 15, 13, 0.45));
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  position: relative;
+}
+
+.topbar-glass::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg,
+    transparent,
+    rgba(52, 211, 153, 0.55) 30%,
+    rgba(45, 212, 191, 0.55) 70%,
+    transparent);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* 在线状态点：柔和发光 */
+.status-dot-online {
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.75);
+}
+
+/* ===== 动态极光背景（纯 CSS，GPU 合成，系统减弱动态时自动停止）===== */
+.aurora-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.aurora-blob {
+  position: absolute;
+  border-radius: 50%;
+  /* 不用 filter: blur —— radial-gradient 本身就是软边，省掉离屏模糊层，GPU 开销更低 */
+  opacity: 0.55;
+  will-change: transform;
+}
+
+.aurora-1 {
+  width: 52vw;
+  height: 52vw;
+  top: -16%;
+  left: -12%;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.65) 0%, rgba(16, 185, 129, 0.35) 38%, transparent 72%);
+  animation: aurora-1 4s ease-in-out infinite alternate;
+}
+
+.aurora-2 {
+  width: 48vw;
+  height: 48vw;
+  bottom: -20%;
+  right: -12%;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.55) 0%, rgba(59, 130, 246, 0.28) 38%, transparent 72%);
+  animation: aurora-2 5s ease-in-out infinite alternate;
+}
+
+.aurora-3 {
+  width: 38vw;
+  height: 38vw;
+  top: 32%;
+  left: 42%;
+  background: radial-gradient(circle, rgba(45, 212, 191, 0.48) 0%, rgba(45, 212, 191, 0.24) 38%, transparent 72%);
+  animation: aurora-3 6s ease-in-out infinite alternate;
+}
+
+.aurora-4 {
+  width: 42vw;
+  height: 42vw;
+  bottom: -14%;
+  left: 22%;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.42) 0%, rgba(139, 92, 246, 0.2) 38%, transparent 72%);
+  animation: aurora-4 5s ease-in-out infinite alternate;
+}
+
+.aurora-5 {
+  width: 34vw;
+  height: 34vw;
+  top: -10%;
+  right: 18%;
+  background: radial-gradient(circle, rgba(6, 182, 212, 0.5) 0%, rgba(6, 182, 212, 0.22) 38%, transparent 72%);
+  animation: aurora-5 7s ease-in-out infinite alternate;
+}
+
+@keyframes aurora-1 {
+  0% { transform: translate(0, 0) scale(1); opacity: 0.5; }
+  50% { opacity: 0.85; }
+  100% { transform: translate(38vw, 30vh) scale(1.5); opacity: 0.55; }
+}
+
+@keyframes aurora-2 {
+  0% { transform: translate(0, 0) scale(1.15); opacity: 0.6; }
+  50% { opacity: 0.35; }
+  100% { transform: translate(-40vw, -24vh) scale(0.78); opacity: 0.7; }
+}
+
+@keyframes aurora-3 {
+  0% { transform: translate(0, 0) scale(0.85); opacity: 0.4; }
+  50% { opacity: 0.7; }
+  100% { transform: translate(-30vw, 36vh) scale(1.45); opacity: 0.5; }
+}
+
+@keyframes aurora-4 {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 0.5; }
+  50% { opacity: 0.3; }
+  100% { transform: translate(26vw, -28vh) scale(1.35) rotate(12deg); opacity: 0.6; }
+}
+
+@keyframes aurora-5 {
+  0% { transform: translate(0, 0) scale(1.1); opacity: 0.45; }
+  50% { opacity: 0.75; }
+  100% { transform: translate(-24vw, 22vh) scale(0.9); opacity: 0.4; }
+}
+
+/* 芯片数据流图片层：screen 混合，像极光上方流动的数据光幕。
+   动画只用 transform（GPU 合成），避免亚像素重采样抖动；仅非聊天页启用 */
+.chip-wave-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0.28;
+  mix-blend-mode: screen;
+}
+
+.chip-wave-inner {
+  position: absolute;
+  inset: -6%;
+  background-image: url('/chip-flow.png');
+  background-size: cover;
+  background-position: center;
+  animation: chip-wave-drift 8s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes chip-wave-drift {
+  from {
+    transform: translate3d(-1.5%, 0, 0) scale(1.02);
+  }
+  to {
+    transform: translate3d(1.5%, -1%, 0) scale(1.08);
+  }
+}
+.data-wave-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0.55;
+}
+
+/* 数据流光波线：参考芯片数据流图的波动形态，速度和极光同节奏 */
+.data-wave-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.wave-line {
+  fill: none;
+  stroke: url(#waveGrad);
+  stroke-width: 1.6;
+  stroke-dasharray: 200 640;
+  animation: wave-flow 5s linear infinite;
+}
+
+.wave-line.w2 {
+  stroke-width: 1.1;
+  opacity: 0.6;
+  animation-duration: 7s;
+  animation-delay: 0.7s;
+}
+
+.wave-line.w3 {
+  stroke-width: 0.9;
+  opacity: 0.38;
+  animation-duration: 9s;
+  animation-delay: 1.4s;
+}
+
+.wave-line.w4 {
+  stroke-width: 0.9;
+  opacity: 0.32;
+  animation-duration: 6.5s;
+  animation-delay: 0.4s;
+}
+
+.wave-line.w5 {
+  stroke-width: 0.8;
+  opacity: 0.28;
+  animation-duration: 8s;
+  animation-delay: 2s;
+}
+
+@keyframes wave-flow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -840; }
+}
+
+/* 如需严格无障碍，可在此恢复 prefers-reduced-motion 下停用动画；
+   当前优先保证背景动态可见（系统未开启减少动态时本来也不受影响） */
+@media (prefers-reduced-motion: reduce) {
+  .aurora-blob {
+    animation-duration: 40s;
+  }
+}
+
+/* ===== 评估页专属：外太空 Halo 风格动态背景 ===== */
+.halo-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 60% at 72% 15%, rgba(99, 102, 241, 0.18), transparent 62%),
+    radial-gradient(ellipse 70% 60% at 15% 85%, rgba(6, 182, 212, 0.13), transparent 62%),
+    #04060c;
+}
+
+/* 星云：紫/青/蓝三团缓慢呼吸 */
+.halo-nebula {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 55% 42% at 22% 28%, rgba(139, 92, 246, 0.28), transparent 66%),
+    radial-gradient(ellipse 50% 40% at 78% 72%, rgba(6, 182, 212, 0.24), transparent 66%),
+    radial-gradient(ellipse 42% 32% at 55% 12%, rgba(59, 130, 246, 0.18), transparent 66%);
+  animation: nebula-breathe 16s ease-in-out infinite alternate;
+}
+
+/* 星空第一层：大颗亮星 + 闪烁 */
+.halo-stars {
+  position: absolute;
+  inset: 0;
+  opacity: 0.95;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 80px 120px, rgba(255, 255, 255, 0.9), transparent),
+    radial-gradient(2px 2px at 150px 60px, rgba(255, 255, 255, 0.95), transparent),
+    radial-gradient(1.5px 1.5px at 220px 180px, rgba(200, 220, 255, 0.95), transparent),
+    radial-gradient(2px 2px at 300px 90px, rgba(255, 255, 255, 0.85), transparent),
+    radial-gradient(1px 1px at 60px 200px, rgba(190, 210, 255, 0.8), transparent),
+    radial-gradient(1.5px 1.5px at 340px 20px, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1px 1px at 260px 240px, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1.5px 1.5px at 380px 160px, rgba(210, 225, 255, 0.8), transparent);
+  background-size: 380px 280px;
+  animation: stars-twinkle 3.6s ease-in-out infinite alternate;
+}
+
+/* 星空第二层：细密小星，明显横向漂移 */
+.halo-stars-2 {
+  position: absolute;
+  inset: -12%;
+  background-image:
+    radial-gradient(1px 1px at 40px 60px, rgba(255, 255, 255, 0.65), transparent),
+    radial-gradient(1px 1px at 120px 160px, rgba(200, 210, 255, 0.55), transparent),
+    radial-gradient(1.5px 1.5px at 260px 40px, rgba(255, 255, 255, 0.6), transparent),
+    radial-gradient(1px 1px at 320px 200px, rgba(190, 200, 255, 0.55), transparent),
+    radial-gradient(1px 1px at 180px 100px, rgba(255, 255, 255, 0.5), transparent);
+  background-size: 420px 300px;
+  opacity: 0.85;
+  animation: stars-drift 12s linear infinite;
+}
+
+/* 星空第三层：反向快速漂移，视差更明显 */
+.halo-stars-3 {
+  position: absolute;
+  inset: -12%;
+  background-image:
+    radial-gradient(1px 1px at 60px 40px, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1px 1px at 200px 140px, rgba(220, 230, 255, 0.45), transparent),
+    radial-gradient(1px 1px at 300px 80px, rgba(255, 255, 255, 0.4), transparent);
+  background-size: 360px 260px;
+  opacity: 0.7;
+  animation: stars-drift-reverse 7s linear infinite;
+}
+
+/* 流星：6 颗不同轨迹，轮番划过（任意时刻都有在动的） */
+.halo-shooting-star {
+  position: absolute;
+  width: 260px;
+  height: 2.5px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(210, 235, 255, 0.95), #fff);
+  transform: rotate(-28deg);
+  opacity: 0;
+  filter: drop-shadow(0 0 9px rgba(190, 220, 255, 0.95));
+}
+
+.star-1 { top: 10%; left: 94%; animation: shooting 3.6s ease-in infinite; }
+.star-2 { top: 26%; left: 72%; animation: shooting 4.2s ease-in 0.6s infinite; }
+.star-3 { top: 6%; left: 50%; animation: shooting 3.9s ease-in 1.2s infinite; }
+.star-4 { top: 44%; left: 96%; animation: shooting 4.5s ease-in 1.8s infinite; }
+.star-5 { top: 58%; left: 66%; animation: shooting 4.8s ease-in 2.4s infinite; }
+.star-6 { top: 20%; left: 34%; animation: shooting 4.0s ease-in 3.0s infinite; }
+
+/* 战舰层：纯背景装饰，压在内容下方（内容区是 relative z-10），不抢文字 */
+.halo-ship-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* 写实战舰：边缘径向遮罩渐隐，像从深空里浮出来 */
+.halo-battleship {
+  position: absolute;
+  width: min(1100px, 90vw);
+  height: auto;
+  left: 50%;
+  bottom: 5%;
+  transform: translateX(-50%) rotate(-2deg);
+  opacity: 0.5;
+  -webkit-mask-image: radial-gradient(ellipse 62% 58% at 50% 50%, #000 40%, transparent 78%);
+  mask-image: radial-gradient(ellipse 62% 58% at 50% 50%, #000 40%, transparent 78%);
+  filter: drop-shadow(0 0 46px rgba(56, 189, 248, 0.14));
+  animation: battleship-drift 16s ease-in-out infinite alternate;
+}
+
+@keyframes battleship-drift {
+  from { transform: translateX(-50%) translateY(0) rotate(-2deg); }
+  to { transform: translateX(-50%) translateY(-20px) rotate(-1deg); }
+}
+
+/* Halo 光环：倾斜的巨大发光环，缓慢自转 */
+.halo-ring {
+  position: absolute;
+  left: 64%;
+  top: 40%;
+  width: 1150px;
+  height: 1150px;
+  margin: -575px 0 0 -575px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg,
+    transparent 0deg,
+    rgba(129, 140, 248, 0) 24deg,
+    rgba(129, 140, 248, 0.9) 72deg,
+    rgba(34, 211, 238, 0.9) 112deg,
+    rgba(129, 140, 248, 0.15) 165deg,
+    transparent 225deg,
+    transparent 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 8px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 8px));
+  transform: rotateX(70deg) rotateZ(0deg);
+  animation: halo-spin 32s linear infinite;
+  /* 去掉 drop-shadow：阴影跟着旋转每帧重算，开销大；环的发光由 conic-gradient 自身 + 外圈静态光晕提供 */
+  opacity: 0.8;
+}
+
+/* 星球地平线：底部巨大弧面，只留一圈冷光边 */
+.halo-horizon {
+  position: absolute;
+  left: -25vw;
+  right: -25vw;
+  bottom: -55vh;
+  height: 78vh;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 0%, rgba(17, 26, 51, 0.92), #04060c 68%);
+  box-shadow: 0 -1px 50px rgba(99, 102, 241, 0.28), inset 0 2px 0 rgba(129, 140, 248, 0.28);
+}
+
+@keyframes stars-twinkle {
+  from { opacity: 0.55; }
+  to { opacity: 0.95; }
+}
+
+@keyframes stars-drift {
+  from { transform: translate(0, 0); }
+  to { transform: translate(-420px, 0); }
+}
+
+@keyframes stars-drift-reverse {
+  from { transform: translate(0, 0); }
+  to { transform: translate(360px, 0); }
+}
+
+@keyframes nebula-breathe {
+  from { opacity: 0.75; transform: scale(1); }
+  to { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes shooting {
+  0%, 18% { opacity: 0; transform: translate(0, 0) rotate(-28deg); }
+  26% { opacity: 1; }
+  72% { opacity: 0.95; transform: translate(-420px, 222px) rotate(-28deg); }
+  86% { opacity: 0.4; transform: translate(-520px, 275px) rotate(-28deg); }
+  100% { opacity: 0; transform: translate(-560px, 296px) rotate(-28deg); }
+}
+
+@keyframes halo-spin {
+  from { transform: rotateX(70deg) rotateZ(0deg); }
+  to { transform: rotateX(70deg) rotateZ(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .halo-stars,
+  .halo-ring {
+    animation-duration: 60s;
+  }
+}
+
+/* 小屏 / 低配设备降级：减少动态层，避免持续占用 GPU */
+@media (max-width: 768px) {
+  .aurora-blob {
+    opacity: 0.32;
+  }
+  .halo-ring,
+  .halo-battleship {
+    display: none;
+  }
+}

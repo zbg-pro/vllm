@@ -1,0 +1,34 @@
+{
+  "name": "vllm-chat-ui",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "echarts": "^5.5.1",
+    "highlight.js": "^11.9.0",
+    "html2pdf.js": "^0.14.0",
+    "katex": "^0.16.11",
+    "mammoth": "^1.8.0",
+    "markdown-it": "^14.0.0",
+    "markdown-it-katex": "^2.0.3",
+    "markmap-lib": "^0.18.13",
+    "markmap-view": "^0.18.13",
+    "pinia": "^3.0.4",
+    "vite-plugin-pwa": "^1.3.0",
+    "vue": "^3.4.0",
+    "vue-router": "^4.6.4",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.0",
+    "autoprefixer": "^10.4.0",
+    "postcss": "^8.4.0",
+    "tailwindcss": "^3.4.0",
+    "vite": "^5.4.0"
+  }
+}

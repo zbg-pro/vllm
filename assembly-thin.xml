@@ -1,0 +1,68 @@
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 http://maven.apache.org/xsd/assembly-2.2.0.xsd">
+
+    <!-- Thin jar distribution: project jar + lib dependencies + config + scripts -->
+    <id>thin-bin</id>
+    <formats>
+        <format>tar.gz</format>
+        <format>dir</format>
+    </formats>
+
+    <includeBaseDirectory>true</includeBaseDirectory>
+
+    <fileSets>
+        <!-- Thin jar (spring-boot saves original jar before repackaging) -->
+        <fileSet>
+            <directory>${project.build.directory}</directory>
+            <outputDirectory>/</outputDirectory>
+            <includes>
+                <include>${project.build.finalName}.jar.original</include>
+            </includes>
+            <excludes>
+                <exclude>${project.build.finalName}.jar</exclude>
+                <exclude>*-sources.jar</exclude>
+                <exclude>*-javadoc.jar</exclude>
+                <exclude>*-thin-bin*</exclude>
+                <exclude>*-fat-bin*</exclude>
+            </excludes>
+        </fileSet>
+        <!-- Config files -->
+        <fileSet>
+            <directory>src/main/resources</directory>
+            <outputDirectory>conf</outputDirectory>
+            <includes>
+                <include>application.yml</include>
+                <include>logback-spring.xml</include>
+            </includes>
+        </fileSet>
+        <!-- Startup/stop scripts -->
+        <fileSet>
+            <directory>scripts</directory>
+            <outputDirectory>bin</outputDirectory>
+            <fileMode>0755</fileMode>
+            <includes>
+                <include>start-fat.sh</include>
+                <include>start-thin.sh</include>
+                <include>stop.sh</include>
+            </includes>
+        </fileSet>
+        <!-- Frontend static assets -->
+        <fileSet>
+            <directory>src/main/resources/static</directory>
+            <outputDirectory>static</outputDirectory>
+            <includes>
+                <include>**/*</include>
+            </includes>
+        </fileSet>
+    </fileSets>
+
+    <!-- Third-party dependency jars -->
+    <dependencySets>
+        <dependencySet>
+            <outputDirectory>lib</outputDirectory>
+            <useProjectArtifact>false</useProjectArtifact>
+            <scope>runtime</scope>
+        </dependencySet>
+    </dependencySets>
+</assembly>
